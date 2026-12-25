@@ -38,7 +38,7 @@ label{font-size:13px;color:#b7c1b9}
 <h2>Endereço da API</h2>
 <label>Endereço do servidor Termux / Cloudflare</label>
 <input id="apiUrl" placeholder="https://seu-endereco.trycloudflare.com">
-<button onclick="salvarApi()">Salvar endereço</button>
+<button onclick="salvarApi()">Atualizar endereço</button>
 <small>Se estiver acessando pelo servidor local, o endereço será preenchido automaticamente.</small>
 </div>
 
@@ -77,22 +77,28 @@ label{font-size:13px;color:#b7c1b9}
 
 <script>
 let senhaAdmin='';
-let apiBase=location.origin;
+let apiBase='';
 
-if(location.hostname.includes('github.io')){
- apiBase='';
- document.getElementById('apiUrl').value='';
-}else{
- document.getElementById('apiUrl').value=apiBase;
+async function carregarConfigApi(){
+ const campo=document.getElementById('apiUrl');
+ try{
+  const resposta=await fetch('../config.json?at='+Date.now(),{cache:'no-store'});
+  if(!resposta.ok)throw new Error('Configuração não encontrada.');
+  const config=await resposta.json();
+  const url=String(config.apiUrl||'').trim().replace(/\/+$/,'');
+  if(!url)throw new Error('Endereço da API ainda não publicado.');
+  apiBase=url;
+  campo.value=url;
+  return true;
+ }catch(e){
+  apiBase='';
+  campo.value='';
+  mostrar('Não foi possível carregar o endereço atualizado da API. Atualize pelo painel administrativo.',true);
+  return false;
+ }
 }
 
-try{
- const salvo=localStorage.getItem('multyplay_api_acessos');
- if(salvo){
-  apiBase=salvo;
-  document.getElementById('apiUrl').value=salvo;
- }
-}catch(e){}
+carregarConfigApi();
 
 function mostrar(msg,erro=false){
  const el=document.getElementById('mensagem');
@@ -103,14 +109,7 @@ function mostrar(msg,erro=false){
 }
 
 function salvarApi(){
- const valor=document.getElementById('apiUrl').value.trim().replace(/\/+$/,'');
- if(!/^https?:\/\/[^/]+/i.test(valor)){
-  alert('Informe um endereço válido da API.');
-  return;
- }
- apiBase=valor;
- try{localStorage.setItem('multyplay_api_acessos',apiBase)}catch(e){}
- mostrar('Endereço da API salvo.');
+ carregarConfigApi();
 }
 
 async function requisicao(url,opcoes={}){
@@ -128,6 +127,7 @@ async function requisicao(url,opcoes={}){
 }
 
 async function entrar(){
+ if(!await carregarConfigApi())return;
  const senha=document.getElementById('senhaAdmin').value;
  if(!senha){alert('Digite a senha do administrador.');return}
  senhaAdmin=senha;
