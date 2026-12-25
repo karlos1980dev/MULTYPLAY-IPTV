@@ -177,7 +177,6 @@ async function carregar(){
    excluir.style.background='#b3261e';
    excluir.onclick=()=>excluirCliente(c.id,c.nome);
 
-   div.append(excluir);
    area.append(div);
   });
  }catch(e){area.textContent=e.message;}
@@ -256,7 +255,7 @@ async function carregarClientes(){
    compartilhar.onclick=()=>compartilharCliente(c.id,c.nome,c.usuario);
 
    div.append(titulo,document.createElement('br'),info,
-    document.createElement('br'),renovar,bloqueio,compartilhar);
+    document.createElement('br'),renovar,bloqueio,excluir,compartilhar);
    area.append(div);
   });
  }catch(e){
