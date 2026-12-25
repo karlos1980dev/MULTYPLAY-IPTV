@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MULTYPLAY - Gerenciar Acessos</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#202522;color:#eee;font-family:Arial,sans-serif;padding:18px}
+.container{max-width:950px;margin:auto}
+h1{color:#25d366;font-size:25px}
+h2{font-size:18px;margin-top:0}
+.card{background:#2d3430;border:1px solid #414b44;border-radius:12px;padding:17px;margin:15px 0}
+input{width:100%;padding:13px;margin:7px 0;background:#202522;color:white;border:1px solid #566158;border-radius:7px;font-size:15px}
+button{border:0;border-radius:7px;padding:12px 15px;margin:4px 2px;background:#25d366;color:#102016;font-weight:bold;cursor:pointer}
+button.sec{background:#46534a;color:white}
+button.danger{background:#a83b3b;color:white}
+button:disabled{opacity:.5}
+small,.muted{color:#b7c1b9}
+#painel{display:none}
+#mensagem{padding:12px;border-radius:7px;margin:10px 0;display:none;white-space:pre-wrap}
+.cliente{background:#202522;border:1px solid #46534a;border-radius:9px;padding:14px;margin:10px 0}
+.acoes{display:flex;flex-wrap:wrap;gap:5px;margin-top:10px}
+.status{font-weight:bold}
+.ok{color:#25d366}
+.erro{color:#ff7777}
+.topo{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.senha{background:#18201b;border:1px dashed #25d366;padding:12px;border-radius:8px;word-break:break-all}
+label{font-size:13px;color:#b7c1b9}
+</style>
+</head>
+<body>
+<div class="container">
+<h1>MULTYPLAY IPTV</h1>
+<p class="muted">Painel independente de gerenciamento de acessos.</p>
+
+<div class="card">
+<h2>Endereço da API</h2>
+<label>Endereço do servidor Termux / Cloudflare</label>
+<input id="apiUrl" placeholder="https://seu-endereco.trycloudflare.com">
+<button onclick="salvarApi()">Salvar endereço</button>
+<small>Se estiver acessando pelo servidor local, o endereço será preenchido automaticamente.</small>
+</div>
+
+<div id="login" class="card">
+<h2>Login do administrador</h2>
+<input id="senhaAdmin" type="password" placeholder="Senha do administrador">
+<button onclick="entrar()">Entrar no painel</button>
+</div>
+
+<div id="painel">
+<div class="topo">
+<h2>Gerenciar clientes</h2>
+<button class="sec" onclick="sair()">Sair</button>
+</div>
+
+<div id="mensagem"></div>
+
+<div class="card">
+<h2>Cadastrar novo cliente</h2>
+<input id="nome" placeholder="Nome do cliente">
+<input id="usuario" placeholder="Usuário individual (mínimo 3 caracteres)">
+<input id="senha" type="text" placeholder="Senha individual (mínimo 4 caracteres)">
+<button onclick="criarCliente()">Criar acesso</button>
+<p class="muted">Cada cliente terá seu próprio usuário e senha. Criar um novo acesso não altera os outros.</p>
+</div>
+
+<div class="card">
+<div class="topo">
+<h2>Clientes cadastrados</h2>
+<button class="sec" onclick="carregarClientes()">Atualizar lista</button>
+</div>
+<div id="lista">Carregando...</div>
+</div>
+</div>
+</div>
+
+<script>
+let senhaAdmin='';
+let apiBase=location.origin;
+
+if(location.hostname.includes('github.io')){
+ apiBase='';
+ document.getElementById('apiUrl').value='';
+}else{
+ document.getElementById('apiUrl').value=apiBase;
+}
+
+try{
+ const salvo=localStorage.getItem('multyplay_api_acessos');
+ if(salvo){
+  apiBase=salvo;
+  document.getElementById('apiUrl').value=salvo;
+ }
+}catch(e){}
+
+function mostrar(msg,erro=false){
+ const el=document.getElementById('mensagem');
+ el.style.display='block';
+ el.className=erro?'erro':'ok';
+ el.textContent=msg;
+ window.scrollTo({top:0,behavior:'smooth'});
+}
+
+function salvarApi(){
+ const valor=document.getElementById('apiUrl').value.trim().replace(/\/+$/,'');
+ if(!/^https?:\/\/[^/]+/i.test(valor)){
+  alert('Informe um endereço válido da API.');
+  return;
+ }
+ apiBase=valor;
+ try{localStorage.setItem('multyplay_api_acessos',apiBase)}catch(e){}
+ mostrar('Endereço da API salvo.');
+}
+
+async function requisicao(url,opcoes={}){
+ if(!apiBase)throw new Error('Informe e salve o endereço HTTPS da API.');
+ opcoes.headers={
+  ...(opcoes.headers||{}),
+  'Content-Type':'application/json',
+  'x-admin-password':senhaAdmin
+ };
+ const resposta=await fetch(apiBase+url,opcoes);
+ let dados={};
+ try{dados=await resposta.json()}catch(e){}
+ if(!resposta.ok)throw new Error(dados.erro||'Erro na comunicação com o servidor.');
+ return dados;
+}
+
+async function entrar(){
+ const senha=document.getElementById('senhaAdmin').value;
+ if(!senha){alert('Digite a senha do administrador.');return}
+ senhaAdmin=senha;
+ try{
+  const r=await fetch(apiBase+'/api/admin/login',{
+   method:'POST',
+   headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({senha})
+  });
+  const d=await r.json();
+  if(!r.ok)throw new Error(d.erro||'Senha incorreta.');
+  document.getElementById('login').style.display='none';
+  document.getElementById('painel').style.display='block';
+  mostrar('Administrador autenticado.');
+  await carregarClientes();
+ }catch(e){
+  senhaAdmin='';
+  mostrar(e.message,true);
+ }
+}
+
+function sair(){
+ senhaAdmin='';
+ document.getElementById('senhaAdmin').value='';
+ document.getElementById('painel').style.display='none';
+ document.getElementById('login').style.display='block';
+}
+
+async function criarCliente(){
+ const nome=document.getElementById('nome').value.trim();
+ const usuario=document.getElementById('usuario').value.trim().toLowerCase();
+ const senha=document.getElementById('senha').value;
+ if(!nome||!usuario||!senha){mostrar('Preencha nome, usuário e senha.',true);return}
+ try{
+  const d=await requisicao('/api/admin/clientes',{
+   method:'POST',
+   body:JSON.stringify({nome,usuario,senha})
+  });
+  document.getElementById('nome').value='';
+  document.getElementById('usuario').value='';
+  document.getElementById('senha').value='';
+  mostrar('Acesso criado com sucesso para '+d.cliente.nome+'.');
+  await carregarClientes();
+ }catch(e){mostrar(e.message,true)}
+}
+
+function escapar(v){
+ return String(v??'').replace(/[&<>"']/g,c=>({
+  '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+ }[c]));
+}
+
+function dataFormatada(v){
+ if(!v)return 'Não informado';
+ const d=new Date(v);
+ return Number.isNaN(d.getTime())?'Inválida':d.toLocaleDateString('pt-BR');
+}
+
+async function carregarClientes(){
+ const lista=document.getElementById('lista');
+ lista.textContent='Carregando clientes...';
+ try{
+  const clientes=await requisicao('/api/admin/clientes');
+  lista.innerHTML='';
+  if(!clientes.length){
+   lista.textContent='Nenhum cliente cadastrado.';
+   return;
+  }
+  clientes.forEach(c=>{
+   const div=document.createElement('div');
+   div.className='cliente';
+   const bloqueado=c.bloqueado;
+   div.innerHTML=`
+    <strong>${escapar(c.nome)}</strong>
+    <p>Usuário: <b>${escapar(c.usuario)}</b></p>
+    <p>Vencimento: ${dataFormatada(c.vencimento)}</p>
+    <p class="status ${bloqueado?'erro':'ok'}">${bloqueado?'BLOQUEADO OU VENCIDO':'ATIVO'}</p>
+    <div class="acoes">
+     <button onclick="gerarSenha('${escapar(c.id)}')">Gerar nova senha</button>
+     <button class="sec" onclick="bloquear('${escapar(c.id)}',${!c.bloqueioManual})">${c.bloqueioManual?'Desbloquear':'Bloquear'}</button>
+     <button class="sec" onclick="renovar('${escapar(c.id)}')">Renovar 30 dias</button>
+     <button class="danger" onclick="excluir('${escapar(c.id)}','${escapar(c.nome)}')">Excluir</button>
+    </div>`;
+   lista.appendChild(div);
+  });
+ }catch(e){
+  lista.textContent=e.message;
+ }
+}
+
+async function gerarSenha(id){
+ if(!confirm('Gerar uma nova senha somente para este cliente?'))return;
+ try{
+  const d=await requisicao('/api/admin/clientes/'+encodeURIComponent(id)+'/gerar-senha',{method:'POST',body:'{}'});
+  mostrar('NOVA SENHA DO CLIENTE (copie e guarde):\\n'+d.senha);
+  await carregarClientes();
+ }catch(e){mostrar(e.message,true)}
+}
+
+async function bloquear(id,bloqueado){
+ const acao=bloqueado?'bloquear':'desbloquear';
+ if(!confirm('Deseja '+acao+' somente este cliente?'))return;
+ try{
+  await requisicao('/api/admin/clientes/'+encodeURIComponent(id)+'/bloqueio',{
+   method:'PATCH',body:JSON.stringify({bloqueado})
+  });
+  mostrar('Acesso atualizado.');
+  await carregarClientes();
+ }catch(e){mostrar(e.message,true)}
+}
+
+async function renovar(id){
+ if(!confirm('Renovar este cliente por mais 30 dias?'))return;
+ try{
+  await requisicao('/api/admin/clientes/'+encodeURIComponent(id)+'/renovar',{
+   method:'POST',body:'{}'
+  });
+  mostrar('Assinatura renovada por 30 dias.');
+  await carregarClientes();
+ }catch(e){mostrar(e.message,true)}
+}
+
+async function excluir(id,nome){
+ if(!confirm('ATENÇÃO: excluir somente o acesso de '+nome+'?'))return;
+ try{
+  await requisicao('/api/admin/clientes/'+encodeURIComponent(id),{method:'DELETE'});
+  mostrar('Cliente excluído.');
+  await carregarClientes();
+ }catch(e){mostrar(e.message,true)}
+}
+</script>
+</body>
+</html>
