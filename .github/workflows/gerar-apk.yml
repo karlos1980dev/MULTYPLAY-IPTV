@@ -12,20 +12,31 @@ jobs:
 
     steps:
       - name: Baixar projeto
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: '24'
 
       - name: Configurar Java
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '21'
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Sincronizar Capacitor
+        run: npx cap sync android
 
       - name: Compilar APK
         working-directory: android
         run: chmod +x gradlew && ./gradlew --no-daemon assembleDebug
 
       - name: Disponibilizar APK
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: MULTYPLAY-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
