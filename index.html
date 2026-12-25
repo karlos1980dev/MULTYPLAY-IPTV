@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#101713">
+<title>MULTYPLAY IPTV</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101713;color:white;font-family:Arial,sans-serif}
+header{padding:22px;background:#18251d;border-bottom:1px solid #304337}
+.logo{font-size:24px;font-weight:900}
+.logo span{color:#25d366}
+.status{color:#25d366;font-size:12px;margin-top:7px}
+nav{display:flex;gap:9px;padding:14px;overflow:auto;background:#18251d}
+button{border:0;border-radius:8px;padding:12px;background:#29382e;color:white;font-weight:bold;cursor:pointer}
+button.active{background:#20a85b}
+main{padding:17px;max-width:950px;margin:auto}
+.hero{padding:25px;background:#203c2b;border-radius:13px;margin-bottom:25px}
+.hero h1{font-size:25px}
+.hero p{color:#c2d3c6}
+h2{font-size:19px;margin-top:25px}
+select{width:100%;padding:13px;background:#1b2820;color:white;border:1px solid #35483a;border-radius:9px;margin:10px 0}
+#categorias{display:flex;gap:8px;overflow:auto;padding:8px 0}
+#categorias button{white-space:nowrap}
+#mais{display:block;margin:20px auto;background:#20a85b}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+.card{background:#1b2820;border:1px solid #35483a;border-radius:12px;overflow:hidden}
+.poster{height:110px;background:#293e30;display:flex;align-items:center;justify-content:center;font-size:42px}
+.info{padding:13px}
+.info small{display:block;color:#9eafa2;margin-top:7px}
+.play{background:#20a85b;margin-top:12px}
+#player{display:none;margin-bottom:20px}
+video{width:100%;background:black;border-radius:10px}
+footer{text-align:center;padding:25px;color:#819487;font-size:12px}
+@media(min-width:650px){.grid{grid-template-columns:repeat(3,1fr)}}
+
+#telaLogin{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;background:#101713}
+.loginCard{width:100%;max-width:380px;background:#1b2820;padding:25px;border:1px solid #35483a;border-radius:15px}
+.loginCard h2{color:#25d366;margin-top:0}
+.loginCard input{width:100%;padding:14px;margin:9px 0;background:#101713;color:white;border:1px solid #35483a;border-radius:8px}
+.loginCard button{width:100%;background:#25d366;color:#102016;margin-top:12px}
+#erroLogin{color:#ff7777;font-size:14px}
+#app{display:none}
+    </style>
+</head>
+<body>\n
+<section id="telaLogin">
+ <div class="loginCard">
+  <h2>MULTYPLAY IPTV</h2>
+  <p>Entre com seu acesso individual.</p>
+  <input id="usuarioLogin" autocomplete="username" placeholder="Seu usuário">
+  <input id="senhaLogin" type="password" autocomplete="current-password" placeholder="Sua senha">
+  <button onclick="entrarCliente()">ENTRAR</button>
+  <p id="erroLogin"></p>
+ </div>
+</section>
+<div id="app">
+
+<header>
+ <div class="logo">MULTYPLAY <span>IPTV</span></div>
+ <div class="status">● SERVIDOR CONECTADO</div>
+</header>
+<nav>
+ <button class="active" onclick="abrir('canais',this)">📺 TV AO VIVO</button>
+ <button onclick="abrir('filmes',this)">🎬 FILMES</button>
+ <button onclick="abrir('series',this)">📽 SÉRIES</button>
+<button onclick="sairCliente()" style="margin:10px">SAIR</button>
+</nav>
+<main>
+ <section class="hero">
+  <h1>Bem-vindo ao MULTYPLAY IPTV</h1>
+  <p>Sua central de entretenimento.</p>
+ </section>
+ <section id="player">
+  <video id="video" controls playsinline></video>
+  <button onclick="fechar()">FECHAR PLAYER</button>
+ </section>
+ <h2>Escolha sua lista</h2>
+ <select id="listaSelect"></select>
+ <div id="categorias"></div>
+ <h2 id="titulo">📺 Canais disponíveis</h2>
+ <div class="grid" id="catalogo">Carregando...</div>
+ <button id="mais" onclick="carregarMais()" style="display:none">CARREGAR MAIS 40</button>
+</main>
+<footer>MULTYPLAY IPTV • DEMONSTRAÇÃO</footer>\n</div>
+<script src="https://cdn.jsdelivr.net/npm/mpegts.js@latest/dist/mpegts.min.js"></script>
+<script>
+
+
+let tokenCliente = localStorage.getItem('multyplay_token') || '';
+
+let API_BASE = '';
+
+async function carregarConfiguracaoAPI() {
+    const urlConfig = 'https://raw.githubusercontent.com/karlos1980dev/MULTYPLAY-IPTV/main/config.json?t=' + Date.now();
+    const resposta = await fetch(urlConfig, { cache: 'no-store' });
+
+    if (!resposta.ok) throw new Error('Não foi possível carregar a configuração do servidor.');
+
+    const config = await resposta.json();
+    if (!config.apiUrl) throw new Error('O endereço do servidor ainda não foi configurado no painel.');
+
+    API_BASE = String(config.apiUrl).replace(/\/+$/, '');
+    return true;
+}
+
+const configuracaoPronta = carregarConfiguracaoAPI().catch(erro => {
+    console.error(erro.message);
+    return false;
+});
+
+function apiUrl(url) {
+    if (/^https?:\/\//i.test(url)) return url;
+    return API_BASE + (url.startsWith('/') ? url : '/' + url);
+}
+
+
+async function fetchCliente(url, opcoes={}) {
+ const headers = {
+  ...(opcoes.headers || {}),
+  'Authorization': 'Bearer ' + tokenCliente
+ };
+
+ const resposta = await fetch(apiUrl(url), {...opcoes, headers});
+
+ if (!resposta.ok) {
+  let dados = {};
+  try { dados = await resposta.json(); } catch {}
+  const mensagem = dados.erro || ('Erro HTTP ' + resposta.status);
+
+  if (resposta.status === 401 || resposta.status === 403) {
+   sairCliente();
+  }
+
+  throw new Error(mensagem);
+ }
+
+ return resposta;
+}
+
+async function entrarCliente(){
+ const pronto = await configuracaoPronta;
+ if (!pronto) {
+  document.getElementById('erroLogin').textContent = 'Servidor não configurado. Verifique o painel administrativo.';
+  return;
+ }
+ const usuario = document.getElementById('usuarioLogin').value.trim();
+ const senha = document.getElementById('senhaLogin').value;
+ const erro = document.getElementById('erroLogin');
+ erro.textContent = 'Verificando acesso...';
+
+ try {
+  const r = await fetch(apiUrl('/api/cliente/login'), {
+   method:'POST',
+   headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({usuario,senha})
+  });
+  const d = await r.json();
+  if(!r.ok) throw new Error(d.erro || 'Não foi possível entrar.');
+
+  tokenCliente = d.token;
+  localStorage.setItem('multyplay_token', tokenCliente);
+  mostrarAplicativo();
+ } catch(e) {
+  erro.textContent = e.message;
+ }
+}
+
+function mostrarAplicativo(){
+ document.getElementById('telaLogin').style.display='none';
+ document.getElementById('app').style.display='block';
+ carregarListas();
+}
+
+function sairCliente(){
+ fechar();
+ tokenCliente='';
+ localStorage.removeItem('multyplay_token');
+ document.getElementById('app').style.display='none';
+ document.getElementById('telaLogin').style.display='flex';
+ document.getElementById('senhaLogin').value='';
+}
+
+let playerMpegts = null;
+let tipo='canais', listaAtual='', categoriaAtual='', inicioCanais=0;
+const limiteCanais=40;
+let inicioCatalogo=0;
+let temporizadorCatalogo=null;
+let carregandoLote=false;
+const limiteCatalogo=40;
+
+async function carregarListas(){
+ const select=document.getElementById('listaSelect');
+ try{
+  const listas=await fetchCliente('/api/listas').then(r=>r.json());
+  select.innerHTML='';
+  listas.filter(l=>l.configurada).forEach(l=>{
+   const op=document.createElement('option');
+   op.value=l.id; op.textContent=l.nome; select.append(op);
+  });
+  if(!select.options.length){
+   select.innerHTML='<option>Nenhuma lista cadastrada</option>';
+   return;
+  }
+  listaAtual=select.value;
+  select.onchange=()=>{
+   listaAtual=select.value; categoriaAtual='';
+   carregarCategorias(); carregar();
+  };
+  await carregarCategorias();
+  await carregar();
+ }catch(e){
+  select.innerHTML='<option>Falha ao carregar listas</option>';
+  document.getElementById('catalogo').textContent='Erro ao consultar listas: ' + e.message;
+  console.error('Erro ao consultar listas:', e);
+ }
+}
+
+async function carregarCategorias(){
+ const area=document.getElementById('categorias');
+ area.innerHTML='';
+ if(!listaAtual)return;
+ try{
+  const cats=await fetchCliente('/api/listas/'+encodeURIComponent(listaAtual)+'/categorias').then(r=>r.json());
+  const todas=document.createElement('button');
+  todas.textContent='TODAS'; todas.className='active';
+  todas.onclick=()=>filtrarCategoria('');
+  area.append(todas);
+  cats.forEach(cat=>{
+   const b=document.createElement('button');
+   b.textContent=cat; b.onclick=()=>filtrarCategoria(cat);
+   area.append(b);
+  });
+ }catch(e){area.textContent='Erro ao carregar categorias.';}
+}
+
+function filtrarCategoria(cat){
+ categoriaAtual=cat;
+ document.querySelectorAll('#categorias button').forEach(b=>{
+  b.classList.toggle('active',b.textContent===(cat||'TODAS'));
+ });
+ carregar();
+}
+
+
+async function carregar(){
+ const area=document.getElementById('catalogo');
+ area.innerHTML='Carregando...';
+ inicioCatalogo=0;
+ carregandoLote=false;
+
+ if(temporizadorCatalogo){
+  clearInterval(temporizadorCatalogo);
+  temporizadorCatalogo=null;
+ }
+
+ document.getElementById('mais').style.display='none';
+
+ await carregarMais(true);
+
+ temporizadorCatalogo=setInterval(()=>{
+  if(document.getElementById('mais').style.display!=='none' && !carregandoLote){
+   carregarMais(false);
+  }
+ },120000);
+}
+
+async function carregarMais(primeira=false){
+ if(!listaAtual || carregandoLote)return;
+
+ const area=document.getElementById('catalogo');
+ const botao=document.getElementById('mais');
+
+ carregandoLote=true;
+ botao.disabled=true;
+ botao.textContent='CARREGANDO...';
+
+ if(primeira)area.innerHTML='Carregando 40 conteúdos...';
+
+ try{
+  let url;
+
+  if(tipo==='canais'){
+   url='/api/listas/'+encodeURIComponent(listaAtual)+'/canais?inicio='+inicioCatalogo+'&limite='+limiteCatalogo;
+   if(categoriaAtual)url+='&categoria='+encodeURIComponent(categoriaAtual);
+  }else{
+   url='/api/'+tipo+'?lista='+encodeURIComponent(listaAtual)+'&inicio='+inicioCatalogo+'&limite='+limiteCatalogo;
+  }
+
+  const dados=await fetchCliente(url).then(r=>r.json());
+
+  if(dados.erro)throw new Error(dados.erro);
+
+  const itens=tipo==='canais'?dados.canais:dados.itens;
+
+  if(!Array.isArray(itens))throw new Error('Resposta inválida do catálogo.');
+
+  if(primeira)area.innerHTML='';
+  mostrarItens(itens);
+
+  inicioCatalogo+=itens.length;
+
+  if(dados.proximo){
+   botao.style.display='block';
+   botao.textContent='CARREGAR MAIS 40';
+  }else{
+   botao.style.display='none';
+   if(temporizadorCatalogo){
+    clearInterval(temporizadorCatalogo);
+    temporizadorCatalogo=null;
+   }
+  }
+
+ }catch(e){
+  area.textContent='Erro ao carregar catálogo: '+e.message;
+  botao.style.display='none';
+ }finally{
+  carregandoLote=false;
+  botao.disabled=false;
+ }
+}
+
+function mostrarItens(dados){
+ const area=document.getElementById('catalogo');
+ if(!Array.isArray(dados))return;
+ dados.forEach(item=>{
+  const card=document.createElement('div'); card.className='card';
+  const poster=document.createElement('div'); poster.className='poster';
+  if(item.logo){
+   const img=document.createElement('img'); img.src=item.logo;
+   img.style.maxWidth='85%'; img.style.maxHeight='85%';
+   img.onerror=()=>img.remove(); poster.append(img);
+  }else poster.textContent=tipo==='canais'?'📺':tipo==='filmes'?'🎬':'📽';
+  const info=document.createElement('div'); info.className='info';
+  const titulo=document.createElement('b'); titulo.textContent=item.nome||item.titulo||'Sem nome';
+  const cat=document.createElement('small'); cat.textContent=item.categoria||'Geral';
+  info.append(titulo,cat);
+  const btn=document.createElement('button'); btn.className='play';
+  btn.textContent=tipo==='canais'?'▶ ASSISTIR':'VER DETALHES';
+  btn.onclick=()=>assistir(item);
+  info.append(btn); card.append(poster,info); area.append(card);
+ });
+}
+
+function abrir(novo,botao){
+ tipo=novo;
+ document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active'));
+ botao.classList.add('active');
+ document.getElementById('titulo').textContent=
+ novo==='canais'?'📺 Canais disponíveis':novo==='filmes'?'🎬 Filmes':'📽 Séries';
+ document.getElementById('listaSelect').style.display=novo==='canais'?'block':'none';
+ document.getElementById('categorias').style.display=novo==='canais'?'flex':'none';
+ fechar(); carregar();
+}
+
+function assistir(item){
+ if(!item.url){
+  alert('Transmissão ainda não configurada.');
+  return;
+ }
+
+ fechar();
+
+ const v = document.getElementById('video');
+ document.getElementById('player').style.display = 'block';
+
+ const endereco = new URL(item.url, API_BASE + '/');
+ endereco.searchParams.set('token', tokenCliente);
+
+ const ehFilme = tipo === 'filmes';
+
+ if(ehFilme){
+  v.src = endereco.href;
+  v.load();
+
+  v.play().catch(() => {
+   console.log('Toque no botão de reprodução do vídeo.');
+  });
+ }else{
+  if(typeof mpegts === 'undefined' || !mpegts.isSupported()){
+   alert('Player MPEG-TS não disponível neste navegador.');
+   return;
+  }
+
+  playerMpegts = mpegts.createPlayer({
+   type: 'mpegts',
+   isLive: tipo === 'canais',
+   url: endereco.href
+  });
+
+  playerMpegts.attachMediaElement(v);
+  playerMpegts.load();
+
+  playerMpegts.play().catch(() => {
+   console.log('Toque no botão de reprodução do vídeo.');
+  });
+ }
+
+ document.getElementById('player').scrollIntoView({
+  behavior: 'smooth',
+  block: 'start'
+ });
+}
+
+function fechar(){
+ const v = document.getElementById('video');
+
+ if(playerMpegts){
+  playerMpegts.pause();
+  playerMpegts.unload();
+  playerMpegts.detachMediaElement();
+  playerMpegts.destroy();
+  playerMpegts = null;
+ }
+
+ v.pause();
+ v.removeAttribute('src');
+ v.load();
+
+ document.getElementById('player').style.display = 'none';
+}
+carregarListas();
+</script>
+</body>
+</html>
