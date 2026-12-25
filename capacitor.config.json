@@ -1,5 +1,9 @@
 {
   "appId": "com.multyplay.iptv",
   "appName": "MULTYPLAY",
-  "webDir": "www"
+  "webDir": "www",
+  "server": {
+    "url": "https://karlos1980dev.github.io/MULTYPLAY-IPTV/",
+    "cleartext": false
+  }
 }
