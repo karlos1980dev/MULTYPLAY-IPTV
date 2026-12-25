@@ -75,21 +75,11 @@ small{color:#b8c5bc}
 
 <script>
 let senhaAdmin='';
-let API_BASE='';
-
-async function carregarEnderecoAPI(){
- const r=await fetch('https://raw.githubusercontent.com/karlos1980dev/MULTYPLAY-IPTV/main/config.json?t='+Date.now(),{cache:'no-store'});
- if(!r.ok) throw new Error('Não foi possível carregar a configuração da API.');
- const config=await r.json();
- if(!config.apiUrl) throw new Error('Endereço do servidor não configurado.');
- API_BASE=String(config.apiUrl).replace(/\/+$/,'');
-}
 
 async function entrar(){
  senhaAdmin=document.getElementById('senha').value;
  try{
-  await carregarEnderecoAPI();
-  const r=await fetch(API_BASE+'/api/admin/login',{
+  const r=await fetch('/api/admin/login',{
    method:'POST',
    headers:{'Content-Type':'application/json'},
    body:JSON.stringify({senha:senhaAdmin})
@@ -137,7 +127,7 @@ async function api(url,opcoes={}){
   ...(opcoes.headers||{}),
   'x-admin-password':senhaAdmin
  };
- const r=await fetch(API_BASE+url,opcoes);
+ const r=await fetch(url,opcoes);
  const d=await r.json();
  if(!r.ok)throw new Error(d.erro||'Erro');
  return d;
@@ -182,6 +172,12 @@ async function carregar(){
    btn.textContent='EXCLUIR';
    btn.onclick=()=>remover(l.id);
    div.append(nome,document.createElement('br'),info,document.createElement('br'),btn);
+   const excluir=document.createElement('button');
+   excluir.textContent='EXCLUIR CLIENTE';
+   excluir.style.background='#b3261e';
+   excluir.onclick=()=>excluirCliente(c.id,c.nome);
+
+   div.append(excluir);
    area.append(div);
   });
  }catch(e){area.textContent=e.message;}
@@ -268,6 +264,17 @@ async function carregarClientes(){
  }
 }
 
+
+async function excluirCliente(id,nome){
+ if(!confirm('Deseja excluir permanentemente o cliente '+nome+'?'))return;
+ try{
+  await api('/api/admin/clientes/'+encodeURIComponent(id),{method:'DELETE'});
+  alert('Cliente excluído com sucesso!');
+  carregarClientes();
+ }catch(e){
+  alert(e.message);
+ }
+}
 
 async function compartilharCliente(id,nome,usuario){
  if(!confirm('Será gerada uma nova senha. A senha anterior deixará de funcionar. Continuar?'))return;
