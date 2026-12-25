@@ -6,15 +6,13 @@
 <title>MULTYPLAY IPTV - Administração</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;padding:16px;background:#202522;color:white;font-family:Arial}
-main{max-width:700px;margin:20px auto}
+body{margin:0;padding:18px;background:#202522;color:white;font-family:Arial}
+main{max-width:650px;margin:25px auto}
 h1{color:#25d366}
-.card{background:#2d3430;padding:18px;border-radius:13px;margin:15px 0}
-input{width:100%;padding:13px;margin:8px 0;background:#161b18;color:white;border:1px solid #536158;border-radius:8px}
-button{padding:12px;border:0;border-radius:8px;background:#25d366;color:#102016;font-weight:bold;margin:5px 3px}
-.excluir,.bloquear{background:#a93636;color:white}
-.renovar{background:#258c55;color:white}
-.liberar{background:#d5a52b;color:#171717}
+.card{background:#2d3430;padding:20px;border-radius:13px;margin:15px 0}
+input{width:100%;padding:14px;margin:9px 0;background:#161b18;color:white;border:1px solid #536158;border-radius:8px}
+button{padding:13px;border:0;border-radius:8px;background:#25d366;color:#102016;font-weight:bold;margin:5px 3px}
+.excluir{background:#a93636;color:white}
 .lista{padding:13px;background:#39433d;border-radius:8px;margin:10px 0;overflow-wrap:anywhere}
 small{color:#b8c5bc}
 #painel{display:none}
@@ -23,7 +21,7 @@ small{color:#b8c5bc}
 <body>
 <main>
 <h1>MULTYPLAY IPTV</h1>
-<p>Painel administrativo</p>
+<p>Painel administrativo de listas M3U</p>
 
 <section id="login" class="card">
 <h3>Acesso administrativo</h3>
@@ -33,18 +31,10 @@ small{color:#b8c5bc}
 </section>
 
 <section id="painel">
-
-<div class="card">
-<h3>ENDEREÇO DO CLOUDFLARE</h3>
-<input id="apiCloudflare" placeholder="https://seu-tunel.trycloudflare.com">
-<button onclick="salvarConfigApi()">SALVAR E PUBLICAR NO GITHUB</button>
-<p id="apiCloudflareResultado"></p>
-</div>
-
 <div class="card">
 <h3>Adicionar lista M3U</h3>
 <input id="nome" placeholder="Nome da lista">
-<input id="url" placeholder="Link M3U">
+<input id="url" placeholder="Cole o link M3U aqui">
 <button onclick="salvar()">SALVAR LISTA</button>
 <p id="resultado"></p>
 </div>
@@ -53,22 +43,6 @@ small{color:#b8c5bc}
 <h3>Listas cadastradas</h3>
 <div id="listas">Carregando...</div>
 </div>
-
-<div class="card">
-<h3>CADASTRAR CLIENTE</h3>
-<input id="clienteNome" placeholder="Nome do cliente">
-<input id="clienteUsuario" placeholder="Login individual">
-<input id="clienteSenha" type="text" placeholder="Senha individual">
-<button onclick="cadastrarCliente()">CADASTRAR CLIENTE • 30 DIAS</button>
-<p id="clienteResultado"></p>
-</div>
-
-<div class="card">
-<h3>CLIENTES CADASTRADOS</h3>
-<button onclick="carregarClientes()">ATUALIZAR CLIENTES</button>
-<div id="clientes">Carregando...</div>
-</div>
-
 <button onclick="sair()">SAIR DO PAINEL</button>
 </section>
 </main>
@@ -89,36 +63,8 @@ async function entrar(){
   document.getElementById('login').style.display='none';
   document.getElementById('painel').style.display='block';
   carregar();
-  carregarClientes();
-  carregarConfigApi();
  }catch(e){
   document.getElementById('msg').textContent=e.message;
- }
-}
-
-async function carregarConfigApi(){
- try{
-  const dados=await api('/api/admin/config-api');
-  document.getElementById('apiCloudflare').value=dados.apiUrl||'';
- }catch(e){
-  document.getElementById('apiCloudflareResultado').textContent=e.message;
- }
-}
-
-async function salvarConfigApi(){
- const campo=document.getElementById('apiCloudflare');
- const resultado=document.getElementById('apiCloudflareResultado');
- const apiUrl=campo.value.trim();
- resultado.textContent='Salvando e publicando no GitHub...';
- try{
-  await api('/api/admin/config-api',{
-   method:'POST',
-   headers:{'Content-Type':'application/json'},
-   body:JSON.stringify({apiUrl})
-  });
-  resultado.textContent='Endereço publicado no GitHub com sucesso!';
- }catch(e){
-  resultado.textContent=e.message;
  }
 }
 
@@ -172,11 +118,6 @@ async function carregar(){
    btn.textContent='EXCLUIR';
    btn.onclick=()=>remover(l.id);
    div.append(nome,document.createElement('br'),info,document.createElement('br'),btn);
-   const excluir=document.createElement('button');
-   excluir.textContent='EXCLUIR CLIENTE';
-   excluir.style.background='#b3261e';
-   excluir.onclick=()=>excluirCliente(c.id,c.nome);
-
    area.append(div);
   });
  }catch(e){area.textContent=e.message;}
@@ -187,140 +128,6 @@ async function remover(id){
  try{
   await api('/api/admin/listas/'+encodeURIComponent(id),{method:'DELETE'});
   carregar();
- }catch(e){alert(e.message);}
-}
-
-async function cadastrarCliente(){
- const nome=document.getElementById('clienteNome').value.trim();
- const usuario=document.getElementById('clienteUsuario').value.trim();
- const senha=document.getElementById('clienteSenha').value;
-
- try{
-  const d=await api('/api/admin/clientes',{
-   method:'POST',
-   headers:{'Content-Type':'application/json'},
-   body:JSON.stringify({nome,usuario,senha})
-  });
-
-  document.getElementById('clienteResultado').textContent=
-   'Cliente cadastrado! Login: '+d.cliente.usuario+
-   ' | Vencimento: '+new Date(d.cliente.vencimento).toLocaleDateString('pt-BR');
-
-  document.getElementById('clienteNome').value='';
-  document.getElementById('clienteUsuario').value='';
-  document.getElementById('clienteSenha').value='';
-  carregarClientes();
- }catch(e){
-  document.getElementById('clienteResultado').textContent=e.message;
- }
-}
-
-async function carregarClientes(){
- const area=document.getElementById('clientes');
- area.textContent='Carregando...';
-
- try{
-  const dados=await api('/api/admin/clientes');
-  area.innerHTML='';
-
-  if(!dados.length){
-   area.textContent='Nenhum cliente cadastrado.';
-   return;
-  }
-
-  dados.forEach(c=>{
-   const div=document.createElement('div');
-   div.className='lista';
-
-   const titulo=document.createElement('b');
-   titulo.textContent=c.nome;
-
-   const info=document.createElement('small');
-   info.textContent='Login: '+c.usuario+
-    ' | Vencimento: '+new Date(c.vencimento).toLocaleDateString('pt-BR')+
-    ' | '+(c.bloqueado?'BLOQUEADO':'ATIVO');
-
-   const renovar=document.createElement('button');
-   renovar.className='renovar';
-   renovar.textContent='RENOVAR 30 DIAS';
-   renovar.onclick=()=>renovarCliente(c.id);
-
-   const bloqueio=document.createElement('button');
-   bloqueio.className=c.bloqueioManual?'liberar':'bloquear';
-   bloqueio.textContent=c.bloqueioManual?'LIBERAR':'BLOQUEAR';
-   bloqueio.onclick=()=>alterarBloqueio(c.id,!c.bloqueioManual);
-
-   const compartilhar=document.createElement('button');
-   compartilhar.textContent='GERAR SENHA E COMPARTILHAR';
-   compartilhar.onclick=()=>compartilharCliente(c.id,c.nome,c.usuario);
-
-   div.append(titulo,document.createElement('br'),info,
-    document.createElement('br'),renovar,bloqueio,excluir,compartilhar);
-   area.append(div);
-  });
- }catch(e){
-  area.textContent=e.message;
- }
-}
-
-
-async function excluirCliente(id,nome){
- if(!confirm('Deseja excluir permanentemente o cliente '+nome+'?'))return;
- try{
-  await api('/api/admin/clientes/'+encodeURIComponent(id),{method:'DELETE'});
-  alert('Cliente excluído com sucesso!');
-  carregarClientes();
- }catch(e){
-  alert(e.message);
- }
-}
-
-async function compartilharCliente(id,nome,usuario){
- if(!confirm('Será gerada uma nova senha. A senha anterior deixará de funcionar. Continuar?'))return;
-
- const janela=window.open('about:blank','_blank');
-
- try{
-  const d=await api('/api/admin/clientes/'+id+'/gerar-senha',{
-   method:'POST'
-  });
-
-  const mensagem =
-   'MULTYPLAY IPTV\n\n'+
-   'Olá, '+nome+'!\n\n'+
-   'Usuário: '+usuario+'\n'+
-   'Senha: '+d.senha+'\n\n'+
-   'Download do aplicativo: link será enviado quando o APK estiver disponível.';
-
-  const url='https://wa.me/?text='+encodeURIComponent(mensagem);
-
-  if(janela) janela.location.href=url;
-  else window.location.href=url;
-
-  alert('Nova senha gerada. Envie a mensagem pelo WhatsApp.');
- }catch(e){
-  if(janela) janela.close();
-  alert(e.message);
- }
-}
-
-async function renovarCliente(id){
- if(!confirm('Renovar este cliente por 30 dias?'))return;
- try{
-  const d=await api('/api/admin/clientes/'+id+'/renovar',{method:'POST'});
-  alert('Renovado até '+new Date(d.vencimento).toLocaleDateString('pt-BR'));
-  carregarClientes();
- }catch(e){alert(e.message);}
-}
-
-async function alterarBloqueio(id,bloqueado){
- try{
-  await api('/api/admin/clientes/'+id+'/bloqueio',{
-   method:'PATCH',
-   headers:{'Content-Type':'application/json'},
-   body:JSON.stringify({bloqueado})
-  });
-  carregarClientes();
  }catch(e){alert(e.message);}
 }
 
