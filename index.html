@@ -104,6 +104,15 @@ button:focus-visible,input:focus-visible{
 
 let tokenCliente = localStorage.getItem('multyplay_token') || '';
 
+// Recupera as credenciais salvas neste aparelho.
+(function(){
+ const usuarioSalvo = localStorage.getItem('multyplay_usuario') || '';
+ const senhaSalva = localStorage.getItem('multyplay_senha') || '';
+ document.getElementById('usuarioLogin').value = usuarioSalvo;
+ document.getElementById('senhaLogin').value = senhaSalva;
+})();
+
+
 let API_BASE = '';
 
 async function carregarConfiguracaoAPI() {
@@ -225,6 +234,9 @@ async function entrarCliente(){
 
   tokenCliente = dados.token;
   localStorage.setItem('multyplay_token', tokenCliente);
+  localStorage.setItem('multyplay_usuario', usuario);
+  localStorage.setItem('multyplay_senha', senha);
+
 
   erro.textContent = '';
   mostrarAplicativo();
@@ -260,7 +272,7 @@ function sairCliente(){
  localStorage.removeItem('multyplay_token');
  document.getElementById('app').style.display='none';
  document.getElementById('telaLogin').style.display='flex';
- document.getElementById('senhaLogin').value='';
+
 }
 
 let playerMpegts = null;
