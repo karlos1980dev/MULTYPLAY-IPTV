@@ -41,6 +41,16 @@ footer{text-align:center;padding:25px;color:#819487;font-size:12px}
 .loginCard input{width:100%;padding:14px;margin:9px 0;background:#101713;color:white;border:1px solid #35483a;border-radius:8px}
 .loginCard button{width:100%;background:#25d366;color:#102016;margin-top:12px}
 #erroLogin{color:#ff7777;font-size:14px}
+#btnEntrarCliente:focus,
+#btnEntrarCliente:focus-visible{
+ outline:4px solid #ffffff;
+ outline-offset:4px;
+ box-shadow:0 0 0 7px #25d366;
+}
+button:focus-visible,input:focus-visible{
+ outline:3px solid #25d366;
+ outline-offset:3px;
+}
 #app{display:none}
     </style>
 </head>
@@ -51,7 +61,11 @@ footer{text-align:center;padding:25px;color:#819487;font-size:12px}
   <p>Entre com seu acesso individual.</p>
   <input id="usuarioLogin" autocomplete="username" placeholder="Seu usuário">
   <input id="senhaLogin" type="password" autocomplete="current-password" placeholder="Sua senha">
-  <button onclick="entrarCliente()">ENTRAR</button>
+  <button id="btnEntrarCliente" type="button" tabindex="0"
+  onclick="window.entrarCliente()"
+  onkeydown="if(event.key==='Enter'||event.key===' '||event.keyCode===13||event.keyCode===23||event.keyCode===66){event.preventDefault();window.entrarCliente();}">
+  ENTRAR
+</button>
   <p id="erroLogin"></p>
  </div>
 </section>
@@ -231,6 +245,8 @@ async function entrarCliente(){
   }
  }
 }
+
+window.entrarCliente = entrarCliente;
 
 function mostrarAplicativo(){
  document.getElementById('telaLogin').style.display='none';
