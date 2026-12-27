@@ -139,31 +139,96 @@ async function fetchCliente(url, opcoes={}) {
  return resposta;
 }
 
+
 async function entrarCliente(){
- const pronto = await configuracaoPronta;
- if (!pronto) {
-  document.getElementById('erroLogin').textContent = 'Servidor não configurado. Verifique o painel administrativo.';
-  return;
- }
- const usuario = document.getElementById('usuarioLogin').value.trim();
- const senha = document.getElementById('senhaLogin').value;
  const erro = document.getElementById('erroLogin');
- erro.textContent = 'Verificando acesso...';
+ const botao = document.querySelector('#telaLogin button');
+
+ if (window.loginEmAndamento) return;
+ window.loginEmAndamento = true;
+
+ if (botao) {
+  botao.disabled = true;
+  botao.textContent = 'CONECTANDO...';
+ }
+
+ erro.textContent = 'Conectando ao servidor...';
 
  try {
-  const r = await fetch(apiUrl('/api/cliente/login'), {
-   method:'POST',
-   headers:{'Content-Type':'application/json'},
-   body:JSON.stringify({usuario,senha})
-  });
-  const d = await r.json();
-  if(!r.ok) throw new Error(d.erro || 'Não foi possível entrar.');
+  let temporizadorConfig;
 
-  tokenCliente = d.token;
+  const pronto = await Promise.race([
+   configuracaoPronta,
+   new Promise((_, rejeitar) => {
+    temporizadorConfig = setTimeout(
+     () => rejeitar(new Error('Tempo esgotado ao consultar a configuração.')),
+     15000
+    );
+   })
+  ]);
+
+  clearTimeout(temporizadorConfig);
+
+  if (!pronto) {
+   throw new Error('Não foi possível carregar o endereço do servidor. Tente novamente.');
+  }
+
+  const usuario = document.getElementById('usuarioLogin').value.trim();
+  const senha = document.getElementById('senhaLogin').value;
+
+  if (!usuario || !senha) {
+   throw new Error('Digite seu usuário e sua senha.');
+  }
+
+  erro.textContent = 'Verificando seu acesso...';
+  if (botao) botao.textContent = 'VERIFICANDO...';
+
+  const controlador = new AbortController();
+  const limite = setTimeout(() => controlador.abort(), 15000);
+
+  let resposta;
+
+  try {
+   resposta = await fetch(apiUrl('/api/cliente/login'), {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({usuario, senha}),
+    signal: controlador.signal
+   });
+  } finally {
+   clearTimeout(limite);
+  }
+
+  const dados = await resposta.json();
+
+  if (!resposta.ok) {
+   throw new Error(dados.erro || 'Não foi possível entrar.');
+  }
+
+  if (!dados.token) {
+   throw new Error('O servidor não retornou o token de acesso.');
+  }
+
+  tokenCliente = dados.token;
   localStorage.setItem('multyplay_token', tokenCliente);
+
+  erro.textContent = '';
   mostrarAplicativo();
+
  } catch(e) {
-  erro.textContent = e.message;
+  erro.textContent = e.name === 'AbortError'
+   ? 'Tempo esgotado. Verifique sua conexão e tente novamente.'
+   : (e.message || 'Falha ao entrar. Tente novamente.');
+
+  console.error('Erro no login:', e);
+
+ } finally {
+  window.loginEmAndamento = false;
+
+  if (botao) {
+   botao.disabled = false;
+   botao.textContent = 'ENTRAR';
+  }
  }
 }
 
